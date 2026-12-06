@@ -134,3 +134,4 @@
 | 2026-12-03 | 성공 | jeongcheogi | 1/3 | 0.1174703 | 5 | 21288 | 0 | 2026-12-03-secure-coding-guide.md |
 | 2026-12-04 | 성공 | security | 1/3 | 0.27740159999999997 | 11 | 36757 | 0 | 2026-12-04-java4shell-openjdk-base64-avx512.md |
 | 2026-12-05 | 성공 | mcp-trend | 1/3 | 0.3184707 | 17 | 51066 | 2 | 2026-12-05-agent-framework-pypi-hijack-pth-stealer.md |
+| 2026-12-06 | 성공 | boangisa | 1/3 | 0.1176124 | 5 | 21557 | 0 | 2026-12-06-port-scan-techniques.md |
