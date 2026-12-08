@@ -136,3 +136,4 @@
 | 2026-12-05 | 성공 | mcp-trend | 1/3 | 0.3184707 | 17 | 51066 | 2 | 2026-12-05-agent-framework-pypi-hijack-pth-stealer.md |
 | 2026-12-06 | 성공 | boangisa | 1/3 | 0.1176124 | 5 | 21557 | 0 | 2026-12-06-port-scan-techniques.md |
 | 2026-12-07 | 성공 | bigdata | 1/3 | 0.1104116 | 5 | 19484 | 0 | 2026-12-07-pca-dimension-reduction.md |
+| 2026-12-08 | 성공 | algo | 1/3 | 0.1138718 | 5 | 21132 | 0 | 2026-12-08-knapsack.md |
