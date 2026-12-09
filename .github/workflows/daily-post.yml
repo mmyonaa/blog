@@ -13,7 +13,7 @@ on:
   workflow_dispatch: # 수동 테스트용
     inputs:
       section:
-        description: "섹션 강제 지정 (생략 시 날짜 로테이션: mcp→jeongcheogi→security→mcp-trend→boangisa→bigdata→algo)"
+        description: "섹션 강제 지정 (생략 시 직전 글의 다음 차례: mcp→jeongcheogi→security→mcp-trend→boangisa→bigdata→algo)"
         required: false
         type: string
       auth_check:
