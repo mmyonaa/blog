@@ -138,3 +138,4 @@
 | 2026-12-07 | 성공 | bigdata | 1/3 | 0.1104116 | 5 | 19484 | 0 | 2026-12-07-pca-dimension-reduction.md |
 | 2026-12-08 | 성공 | algo | 1/3 | 0.1138718 | 5 | 21132 | 0 | 2026-12-08-knapsack.md |
 | 2026-12-09 | 성공 | mcp | 1/3 | 0.1608145 | 10 | 33220 | 0 | 2026-12-09-mcp-extensions-negotiation.md |
+| 2026-12-10 | 성공 | jeongcheogi | 1/3 | 0.1125126 | 5 | 20002 | 0 | 2026-12-10-configuration-management.md |
