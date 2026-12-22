@@ -31,8 +31,8 @@
 ## 섹션 선택
 
 - 대화형: 사용자가 지정한 섹션을 따른다. 지정이 없으면 물어본다.
-- 무인 실행(Phase 3): 로테이션 규칙은 래퍼(`scripts/daily-post.sh`)가 소유한다. 순서는 `mcp` → `jeongcheogi` → `security` → `mcp-trend` → `boangisa` → `bigdata` → `algo` 순환 (`mcp-trend`는 mcp 섹션의 Mode R 생태계 동향 리서치, #71).
-  날짜가 아니라 **가장 최근 글의 다음 차례**를 고른다 — 실행이 늦어져 날짜가 넘어가도 차례가 빠지지 않게. 그래서 mcp 리서치 글은 `generated: "research-synthesis"`로 `mcp-trend` 차례임이 드러나야 한다.
+- 무인 실행(Phase 3): 로테이션 규칙은 래퍼(`scripts/daily-post.sh`)가 소유한다. 10칸 주기에서 `algo`·`bigdata`·`boangisa`가 두 칸씩, `mcp`·`mcp-trend`·`security`·`jeongcheogi`가 한 칸씩이다(`mcp-trend`는 mcp 섹션의 Mode R 생태계 동향 리서치, #71). 순서는 래퍼의 `SECTIONS`가 단일 출처다.
+  날짜가 아니라 **최근 두 편의 순서로 주기 위치를 찾아 다음 칸**을 고른다 — 실행이 늦어져 날짜가 넘어가도 차례가 빠지지 않게. 그래서 mcp 리서치 글은 `generated: "research-synthesis"`로 `mcp-trend` 차례임이 드러나야 하고, 주기를 고칠 때는 연속 두 칸 조합이 겹치지 않아야 한다(래퍼가 검사).
 
 ## 작업 관리
 

@@ -8,7 +8,7 @@
 #
 # 사용법:
 #   bash scripts/daily-post.sh [section]
-#     section 생략 시 직전 글의 다음 차례: mcp → jeongcheogi → security → mcp-trend → boangisa → bigdata → algo
+#     section 생략 시 로테이션의 다음 차례(아래 SECTIONS 주기, 10칸)
 #     mcp-trend는 mcp 섹션의 Mode R(생태계 동향 리서치) — 발행되는 글의 section은 mcp다.
 #   SKIP_PUSH=1 bash scripts/daily-post.sh   # 커밋까지만, push 생략(로컬 테스트)
 #   PRINT_SECTION=1 bash scripts/daily-post.sh   # 고른 섹션만 출력하고 종료(발행 없음)
@@ -19,12 +19,35 @@ CONTENT_DIR="${CONTENT_DIR:-site/src/content/blog}"
 RESULT_JSON="${TMPDIR:-/tmp}/daily-post-result.json"
 MAX_ATTEMPTS=3
 
-# 섹션 로테이션 — 가장 최근 글의 차례 다음 슬롯을 고른다.
-# 날짜로 계산하면 실행이 다음 날짜로 밀릴 때 그날 차례가 통째로 사라진다. 직전 글 기준이면
+# 섹션 로테이션 — 10칸 주기를 돌며, 최근 글이 주기의 어디까지 왔는지 보고 다음 칸을 고른다.
+# 날짜로 계산하면 실행이 다음 날짜로 밀릴 때 그날 차례가 통째로 사라진다. 최근 글 기준이면
 # 실행이 늦거나 하루를 건너뛰어도 순서가 그대로 이어진다. 글이 생기기 전까지는 같은 섹션이
 # 나오므로 재실행해도 안전하다(글이 생긴 날의 재실행은 워크플로의 guard가 막는다).
 # mcp-trend는 별도 섹션이 아니라 "mcp 섹션 + Mode R" 실행 모드다(아래 분기 참조).
-SECTIONS=(mcp jeongcheogi security mcp-trend boangisa bigdata algo)
+#
+# 비중: algo·bigdata·boangisa는 한 주기에 두 칸씩(6/10), 나머지 넷은 한 칸씩이다.
+# 같은 섹션이 두 칸이라 직전 글 하나로는 주기 위치가 갈리지 않으므로 직전 두 편의 순서로
+# 위치를 찾는다. 그래서 주기 안의 연속 두 칸 조합(끝→처음 포함)은 모두 달라야 한다 — 아래
+# check_rotation이 어긋나면 실행을 멈춘다. 순서를 바꿀 땐 이 조건만 지키면 된다.
+SECTIONS=(algo mcp bigdata boangisa security algo mcp-trend jeongcheogi boangisa bigdata)
+
+check_rotation() {
+  local n=${#SECTIONS[@]} i pairs
+  pairs=$(for i in "${!SECTIONS[@]}"; do
+    echo "${SECTIONS[$i]}>${SECTIONS[$(( (i + 1) % n ))]}"
+  done | sort | uniq -d)
+  if [ -n "$pairs" ]; then
+    echo "::error::로테이션 주기에 같은 연속 두 칸이 반복된다: $pairs" >&2
+    exit 1
+  fi
+}
+check_rotation
+
+in_rotation() {
+  local s
+  for s in "${SECTIONS[@]}"; do [ "$s" = "$1" ] && return 0; done
+  return 1
+}
 
 # 글 하나의 차례 이름. mcp 섹션 중 리서치 종합 글은 mcp-trend 차례다.
 slot_of() {
@@ -37,18 +60,14 @@ slot_of() {
   fi
 }
 
-# 최근 글부터 거슬러 올라가 순서에 있는 차례를 찾고, 그다음 슬롯을 돌려준다.
-# 정렬: 파일명 날짜(그 글이 채운 날) → 같은 날이면 pubDate. 순서에 없는 섹션(web 등)은 건너뛴다.
+# 최근 글부터 거슬러 올라가 주기에 있는 차례 두 개(last = 가장 최근, prev = 그 앞)를 모은다.
+# 정렬: 파일명 날짜(그 글이 채운 날) → 같은 날이면 pubDate. 주기에 없는 섹션(web 등)은 건너뛴다.
 next_section() {
-  local f slot i
+  local f slot i n=${#SECTIONS[@]} last="" prev=""
   while read -r f; do
     slot=$(slot_of "$f")
-    for i in "${!SECTIONS[@]}"; do
-      if [ "${SECTIONS[$i]}" = "$slot" ]; then
-        echo "${SECTIONS[$(( (i + 1) % ${#SECTIONS[@]} ))]}"
-        return
-      fi
-    done
+    in_rotation "$slot" || continue
+    if [ -z "$last" ]; then last=$slot; else prev=$slot; break; fi
   done < <(
     for f in "$CONTENT_DIR"/*.md; do
       [ -e "$f" ] || continue
@@ -56,7 +75,22 @@ next_section() {
         "$(sed -n 's/^pubDate: *//p' "$f" | head -1)" "$f"
     done | sort -r | cut -d' ' -f3-
   )
-  echo "${SECTIONS[0]}"  # 순서에 있는 글이 하나도 없으면 첫 슬롯
+  if [ -z "$last" ]; then echo "${SECTIONS[0]}"; return; fi  # 주기에 있는 글이 없으면 첫 칸
+
+  # 1) prev→last가 주기의 연속 두 칸과 맞는 자리(조합이 유일하므로 많아야 한 곳)
+  for i in "${!SECTIONS[@]}"; do
+    if [ "${SECTIONS[$i]}" = "$last" ] && [ "${SECTIONS[$(( (i - 1 + n) % n ))]}" = "$prev" ]; then
+      echo "${SECTIONS[$(( (i + 1) % n ))]}"
+      return
+    fi
+  done
+  # 2) 맞는 자리가 없으면(주기 변경 직후·수동 발행 등) last가 처음 나오는 자리의 다음 칸
+  for i in "${!SECTIONS[@]}"; do
+    if [ "${SECTIONS[$i]}" = "$last" ]; then
+      echo "${SECTIONS[$(( (i + 1) % n ))]}"
+      return
+    fi
+  done
 }
 
 SECTION="${1:-$(next_section)}"
