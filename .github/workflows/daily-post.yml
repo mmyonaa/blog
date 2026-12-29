@@ -151,8 +151,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="자동 발행 토큰 검사 실패"
-          open=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title \
-            | jq -r --arg t "$title" '[.[] | select(.title == $t) | .number][0] // empty')
+          open=$(gh issue list --state open --limit 100 --json number,title,author \
+            | jq -r --arg t "$title" '[.[] | select(.title == $t and .author.login == "app/github-actions") | .number][0] // empty')
           if [ "$OK" = "true" ]; then
             [ -z "$open" ] || gh issue close "$open" --comment "토큰 검사 통과: $RUN_URL"
           elif [ -z "$open" ]; then
