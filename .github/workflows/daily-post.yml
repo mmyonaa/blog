@@ -2,6 +2,7 @@ name: Daily Post
 
 # 매일 자동 발행(#11) — 래퍼(scripts/daily-post.sh)를 cron으로 실행한다.
 # 인증은 구독 OAuth 토큰(#13: claude setup-token → CLAUDE_CODE_OAUTH_TOKEN 시크릿).
+# 매일 발행 전(UTC 01:00 = KST 10:00) Cloudflare Worker가 auth_check=true로 토큰을 미리 검사한다.
 # 시크릿을 갱신하면 바로 `gh workflow run "Daily Post" -f auth_check=true`로 토큰만 검증한다(#78).
 # 주의: schedule 트리거는 기본 브랜치에서만 발화한다 (main 머지 후 활성화).
 
@@ -100,7 +101,7 @@ jobs:
     if: ${{ inputs.auth_check }}
     runs-on: ubuntu-latest
     permissions:
-      contents: none
+      issues: write # 실패 알림 이슈를 열고 닫는다
     steps:
       - uses: actions/setup-node@v5
         with:
@@ -118,13 +119,17 @@ jobs:
           case "$TOKEN" in *[[:space:]]*) echo "::warning::값에 공백·줄바꿈이 섞여 있다" ;; *) echo "공백·줄바꿈: 없음" ;; esac
           echo "sha256 앞 12자: $(printf %s "$TOKEN" | sha256sum | cut -c1-12)"
       - name: 인증 호출
+        id: auth
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
           claude -p "Reply with OK." --max-turns 1 --output-format json >/tmp/auth.json || true
           status=$(jq -r '.api_error_status // empty' /tmp/auth.json 2>/dev/null || true)
           is_error=$(jq -r 'if has("is_error") then (.is_error|tostring) else "true" end' /tmp/auth.json 2>/dev/null || echo true)
-          echo "결과: $(jq -r '.result // "result 필드 없음"' /tmp/auth.json 2>/dev/null || echo "결과 JSON 없음")"
+          reason=$(jq -r '.result // "result 필드 없음"' /tmp/auth.json 2>/dev/null | tr '\r\n' '  ' | cut -c1-300 || true)
+          reason="${reason:-결과 JSON 없음}"
+          echo "결과: $reason"
+          echo "reason=$reason" >>"$GITHUB_OUTPUT"
           if [ "$status" = "401" ]; then
             echo "::error::인증 실패(401) — 토큰이 무효다. claude setup-token으로 재발급 후 시크릿 갱신 필요."
             exit 1
@@ -134,6 +139,31 @@ jobs:
             exit 1
           fi
           echo "인증 성공 — 토큰 유효"
+      # 실패하면 이슈를 열어 소유자에게 알리고, 다시 성공하면 닫는다. 이미 열려 있으면 새로 만들지 않는다.
+      - name: 알림 이슈 갱신
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          OK: ${{ steps.auth.outcome == 'success' }}
+          REASON: ${{ steps.auth.outputs.reason }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="자동 발행 토큰 검사 실패"
+          open=$(gh issue list --state open --author "app/github-actions" --limit 100 --json number,title \
+            | jq -r --arg t "$title" '[.[] | select(.title == $t) | .number][0] // empty')
+          if [ "$OK" = "true" ]; then
+            [ -z "$open" ] || gh issue close "$open" --comment "토큰 검사 통과: $RUN_URL"
+          elif [ -z "$open" ]; then
+            printf '%s\n' \
+              "발행 전 토큰 검사가 실패했다. 이대로 두면 다음 자동 발행도 실패할 수 있다." "" \
+              "- 사유: ${REASON:-인증 호출 전에 실패 — 로그 확인}" \
+              "- 로그: $RUN_URL" "" \
+              "토큰이 폐기됐다면 별도 터미널에서 \`claude setup-token\`으로 재발급해 시크릿 \`CLAUDE_CODE_OAUTH_TOKEN\`을 갱신한다." \
+              "그다음 \`gh workflow run \"Daily Post\" -f auth_check=true\`가 통과하면 이 이슈는 자동으로 닫힌다." \
+              | gh issue create --title "$title" --assignee "$OWNER" --body-file -
+          fi
 
   # 발행 커밋을 사이트에 반영 — GITHUB_TOKEN push는 push 트리거를 못 일으키므로
   # (재귀 방지) 배포 워크플로를 여기서 직접 호출한다.
