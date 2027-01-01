@@ -160,3 +160,4 @@
 | 2026-12-29 | 성공 | jeongcheogi | 1/3 | 0.1507785 | 8 | 25044 | 1 | 2026-12-29-architecture-patterns.md |
 | 2026-12-30 | 성공 | boangisa | 1/3 | 0.1632179 | 8 | 24974 | 0 | 2026-12-30-email-security-pgp-smime.md |
 | 2026-12-31 | 성공 | bigdata | 1/3 | 0.13826860000000002 | 6 | 22061 | 0 | 2026-12-31-hdfs-mapreduce.md |
+| 2027-01-01 | 성공 | algo | 1/3 | 0.1311523 | 6 | 22196 | 0 | 2027-01-01-array-vs-linked-list.md |
